@@ -1,0 +1,28 @@
+# Monthly budget. Amounts are integer minor units (cents) of `currency`.
+# The budget is a ceiling, not a target, and never authorizes a purchase by itself (see policy.toml).
+# This file is pinned: editing it halts guarded actions until the owner runs `oacc policy pin`.
+
+currency = "USD"
+monthly_cap_cents = 5000
+
+# Conversion for USD-priced model providers into `currency` (estimates are always rounded up).
+usd_rate = 1.0
+
+# Notify when committed spend (settled + open reservations) crosses these fractions of a cap.
+alert_thresholds = [0.50, 0.75, 0.90]
+
+# Non-essential billable work is refused above this fraction of a category or total cap.
+suspend_nonessential_at = 0.80
+
+# All billable work is refused above this fraction (headroom for delayed provider billing).
+hard_stop_at = 0.95
+
+[categories.ai_api]
+cap_cents = 3000
+
+[categories.tools]
+cap_cents = 1000
+
+[categories.emergency_reserve]
+cap_cents = 1000
+requires_owner_unlock = true     # only usable through an owner-approved `use_emergency_reserve`

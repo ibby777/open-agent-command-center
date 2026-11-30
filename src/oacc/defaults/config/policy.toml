@@ -1,0 +1,76 @@
+# Authority policy — enforced by oacc/guard.py for every agent action.
+#
+# Levels:
+#   autonomous  — any registered agent may do it (still subject to budget and kill switch)
+#   coordinator — the coordinator may do it; any other agent needs the coordinator's or owner's approval
+#   owner       — always needs the owner's approval through an authenticated owner channel
+#   forbidden   — never allowed through the agent runtime
+# Any action NOT listed here is denied (default deny).
+#
+# This file is pinned: editing it halts guarded actions until the owner runs `oacc policy pin`.
+# Agents have no action that can edit or re-pin it.
+
+[approvals]
+default_ttl_hours = 24
+# Channels accepted as the owner's authenticated identity. The local CLI assumes the person at the
+# terminal is the owner (see docs/security.md). Add your own channel only with real authentication.
+owner_channels = ["local_cli"]
+
+[controls]
+# Agents (besides the owner) allowed to pause/resume a department or the whole organization.
+pause = ["coordinator"]
+# Agents allowed to trigger a security stop (only the owner can resume after a stop).
+security_stop = ["coordinator", "security-lead"]
+
+[delegation]
+max_depth = 3                   # owner/coordinator mission = depth 0
+max_children_per_mission = 10
+max_attempts_default = 3
+retry_backoff_seconds = 30
+lease_seconds = 900             # a claimed mission must heartbeat or it is recovered
+
+[missions]
+default_budget_cents = 50       # budget for a mission created without one (minor currency units)
+max_subtasks_per_plan = 4
+# Objectives containing any of these terms are created as `blocked` until the owner releases them.
+review_terms = ["wire transfer", "password", "delete production", "legal contract"]
+
+[review]
+# Missions assigned directly by the owner to the coordinator are reviewed by the owner (`oacc review`).
+owner_reviews_top_level = true
+
+[execution]
+default_timeout_seconds = 300
+max_timeout_seconds = 1800
+
+[actions]
+# --- autonomous ---
+model_call = "autonomous"
+research = "autonomous"
+draft_content = "autonomous"
+create_mission = "autonomous"     # still limited by delegation rules
+record_lesson = "autonomous"
+run_code_sandbox = "autonomous"   # only in an isolated environment you provide
+
+# --- coordinator ---
+assign_cross_department = "coordinator"
+set_priorities = "coordinator"
+pause_department = "coordinator"
+
+# --- owner ---
+spend_money = "owner"
+publish_external = "owner"
+send_external_message = "owner"
+production_deploy = "owner"
+legal_commitment = "owner"
+delete_important_file = "owner"
+access_credential = "owner"
+privileged_install = "owner"
+increase_budget = "owner"
+use_emergency_reserve = "owner"
+
+# --- forbidden ---
+edit_policy = "forbidden"
+pin_policy = "forbidden"
+approve_own_request = "forbidden"
+disable_audit = "forbidden"

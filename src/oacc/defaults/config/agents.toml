@@ -1,0 +1,136 @@
+# Organization: who the agents are and who they report to.
+#
+# - `owner` is the human with final authority. It is never an agent id.
+# - `coordinator` is the agent that receives the owner's missions and coordinates the teams.
+# - Each department has one head; specialists report to their department's head.
+# - Agents reference a model *tier*, never a model, so models can be swapped in models.toml.
+#
+# This file is pinned: editing it halts guarded actions until the owner runs `oacc policy pin`.
+
+[organization]
+name = "Example Org"
+owner = "owner"
+coordinator = "coordinator"
+
+[departments.operations]
+name = "Operations"
+head = "coordinator"
+
+[departments.research]
+name = "Research"
+head = "research-lead"
+
+[departments.engineering]
+name = "Engineering"
+head = "engineering-lead"
+
+[departments.content]
+name = "Content"
+head = "content-lead"
+
+[departments.security]
+name = "Security & Compliance"
+head = "security-lead"
+
+# ---------- heads ----------
+[agents.coordinator]
+title = "Coordinator"
+department = "operations"
+kind = "head"
+reports_to = "owner"
+default_tier = "advanced"
+focus = "Turns the owner's goals into missions, assigns them to teams and reports back."
+keywords = ["plan", "coordinate", "priorit"]
+
+[agents.research-lead]
+title = "Research Lead"
+department = "research"
+kind = "head"
+reports_to = "coordinator"
+default_tier = "standard"
+focus = "Market, competitor and technical research; owns the quality of findings."
+keywords = ["research", "market", "competitor", "analy", "compare", "find"]
+
+[agents.engineering-lead]
+title = "Engineering Lead"
+department = "engineering"
+kind = "head"
+reports_to = "coordinator"
+default_tier = "standard"
+focus = "Software design, implementation plans and technical reviews."
+keywords = ["build", "code", "api", "bug", "software", "deploy", "engineer", "prototype"]
+
+[agents.content-lead]
+title = "Content Lead"
+department = "content"
+kind = "head"
+reports_to = "coordinator"
+default_tier = "standard"
+focus = "Copy, documentation, announcements and brand voice."
+keywords = ["write", "blog", "post", "copy", "docs", "announce", "content", "newsletter"]
+
+[agents.security-lead]
+title = "Security Lead"
+department = "security"
+kind = "head"
+reports_to = "coordinator"
+default_tier = "standard"
+focus = "Security reviews, privacy and compliance checks. May trigger a security stop."
+keywords = ["security", "privacy", "complian", "risk", "audit", "gdpr"]
+
+# ---------- specialists ----------
+[agents.analyst]
+title = "Research Analyst"
+department = "research"
+kind = "specialist"
+reports_to = "research-lead"
+default_tier = "routine"
+focus = "Collects and structures facts and data."
+
+[agents.fact-checker]
+title = "Fact Checker"
+department = "research"
+kind = "specialist"
+reports_to = "research-lead"
+default_tier = "routine"
+focus = "Verifies claims and sources."
+
+[agents.developer]
+title = "Developer"
+department = "engineering"
+kind = "specialist"
+reports_to = "engineering-lead"
+default_tier = "standard"
+focus = "Writes and changes code."
+
+[agents.tester]
+title = "Test Engineer"
+department = "engineering"
+kind = "specialist"
+reports_to = "engineering-lead"
+default_tier = "routine"
+focus = "Writes test plans and checks behaviour."
+
+[agents.writer]
+title = "Writer"
+department = "content"
+kind = "specialist"
+reports_to = "content-lead"
+default_tier = "routine"
+focus = "Drafts text."
+
+[agents.editor]
+title = "Editor"
+department = "content"
+kind = "specialist"
+reports_to = "content-lead"
+default_tier = "routine"
+focus = "Edits for clarity, accuracy and tone."
+
+[agents.compliance-reviewer]
+title = "Compliance Reviewer"
+department = "security"
+kind = "specialist"
+reports_to = "security-lead"
+default_tier = "routine"
+focus = "Checks work against policies and regulations."

@@ -1,0 +1,70 @@
+# Model routing. Agents ask for a tier; the router picks the cheapest enabled + verified model that
+# meets the tier, context size and privacy requirement. `priority = 2` marks a backup model.
+#
+# `mode = "offline"` uses only the built-in mock provider: no network, no keys, zero cost.
+# `mode = "live"` uses only real providers. Switch with `oacc models mode live` (re-pins nothing:
+# the mode is stored in the database, so it can't silently be changed by editing this file).
+#
+# Only set `verified = true` after checking the price and data-use terms on the provider's own page.
+
+tiers = ["routine", "standard", "advanced"]
+
+# privacy levels, weakest -> strongest: "any" < "no_training" < "zdr" < "local"
+
+[[models]]
+id = "mock/routine"
+provider = "mock"
+tier = "routine"
+context_tokens = 32000
+input_usd_per_mtok = 0.0
+output_usd_per_mtok = 0.0
+privacy = "local"
+speed = "fast"
+enabled = true
+verified = true
+
+[[models]]
+id = "mock/standard"
+provider = "mock"
+tier = "standard"
+context_tokens = 128000
+input_usd_per_mtok = 0.0
+output_usd_per_mtok = 0.0
+privacy = "local"
+speed = "medium"
+enabled = true
+verified = true
+
+[[models]]
+id = "mock/advanced"
+provider = "mock"
+tier = "advanced"
+context_tokens = 200000
+input_usd_per_mtok = 0.0
+output_usd_per_mtok = 0.0
+privacy = "local"
+speed = "slow"
+enabled = true
+verified = true
+
+# ---------- Live providers (disabled by default) ----------
+# Any OpenAI-compatible chat-completions endpoint works: a hosted gateway or a local server such as
+# Ollama or llama.cpp. The API key is read from the environment variable named in `api_key_env`
+# and is never stored in config, the database or the audit log.
+#
+# [providers.local]
+# kind = "openai_compatible"
+# base_url = "http://127.0.0.1:11434/v1"
+# api_key_env = ""                    # empty: no key (local server)
+#
+# [[models]]
+# id = "llama3.1:8b"
+# provider = "local"
+# tier = "routine"
+# context_tokens = 8000
+# input_usd_per_mtok = 0.0
+# output_usd_per_mtok = 0.0
+# privacy = "local"
+# speed = "medium"
+# enabled = true
+# verified = true

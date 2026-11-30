@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "open-agent-command-center"
+version = "0.1.0"
+description = "Governance runtime for multi-agent AI organizations: delegation, human approvals, budgets, audit trail, kill switch and model routing. Standard library only."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+authors = [{ name = "ibby777 and contributors" }]
+keywords = ["ai-agents", "multi-agent", "llm", "governance", "human-in-the-loop", "audit", "budget", "orchestration"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Security",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/ibby777/open-agent-command-center"
+Issues = "https://github.com/ibby777/open-agent-command-center/issues"
+
+[project.scripts]
+oacc = "oacc.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+oacc = ["defaults/config/*.toml", "defaults/constitution/*.md"]
