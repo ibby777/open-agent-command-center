@@ -12,6 +12,8 @@ Every action passes these checks, in order:
 from __future__ import annotations
 
 import concurrent.futures as cf
+import functools
+import inspect
 import os
 from dataclasses import dataclass
 from pathlib import Path
@@ -151,3 +153,93 @@ class Guard:
                 self.l.settle(reservation, actual)
             audit.log(self.conn, actor, "action_finished", action=action, mission=mission_id,
                       outcome=outcome[:300], actual_cents=ctx.actual_cents)
+
+
+def _resolve_guard(source: Any) -> tuple[Guard, Any]:
+    """Return `(guard, owned_runtime)` from a Guard, Runtime, callable, or active workspace."""
+    if source is None:
+        from .config import Workspace
+        from .runtime import Runtime
+
+        rt = Runtime.open(Workspace.resolve())
+        return rt.guard, rt
+    if callable(source):
+        source = source()
+    if isinstance(source, Guard):
+        return source, None
+    guard = getattr(source, "guard", None)
+    if isinstance(guard, Guard):
+        return guard, None
+    raise TypeError("guard must be a Guard, Runtime, callable returning one, or None")
+
+
+def guarded_tool(
+    guard: Guard | Callable[[], Any] | Any = None,
+    *,
+    agent: str,
+    action: str,
+    estimate: CostEstimate | Callable[..., CostEstimate | None] | None = None,
+    mission_id: str | None = None,
+    reason: str = "",
+    timeout_s: int | None = None,
+) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+    """Wrap a plain function so every call runs through `Guard.execute`.
+
+    The wrapped function may either take normal arguments (`def tool(x): ...`) or accept an
+    `ActionContext` as its first parameter named `ctx` (`def tool(ctx, x): ...`) to report actual
+    costs. Call-site overrides (`guard`, `approval_id`, `mission_id`, `reason`, `timeout_s`) are
+    accepted as keyword arguments unless the wrapped function itself defines those parameter names.
+    """
+    _control_keys = ("guard", "approval_id", "mission_id", "reason", "timeout_s")
+
+    def decorator(fn: Callable[..., Any]) -> Callable[..., Any]:
+        sig = inspect.signature(fn)
+        params_list = list(sig.parameters.values())
+        wants_ctx = bool(
+            params_list
+            and params_list[0].name == "ctx"
+            and params_list[0].kind in (
+                inspect.Parameter.POSITIONAL_ONLY,
+                inspect.Parameter.POSITIONAL_OR_KEYWORD,
+            )
+        )
+        call_sig = sig.replace(parameters=params_list[1:]) if wants_ctx else sig
+        reserved = set(call_sig.parameters)
+
+        @functools.wraps(fn)
+        def wrapper(*args: Any, **kwargs: Any) -> Any:
+            overrides: dict[str, Any] = {}
+            for key in _control_keys:
+                if key not in reserved and key in kwargs:
+                    overrides[key] = kwargs.pop(key)
+
+            bound = call_sig.bind(*args, **kwargs)
+            bound.apply_defaults()
+            call_params = dict(bound.arguments)
+            est = estimate(*bound.args, **bound.kwargs) if callable(estimate) else estimate
+
+            active_guard, owned_rt = _resolve_guard(overrides.get("guard", guard))
+            try:
+                def _run(ctx: ActionContext) -> Any:
+                    if wants_ctx:
+                        return fn(ctx, *bound.args, **bound.kwargs)
+                    return fn(*bound.args, **bound.kwargs)
+
+                return active_guard.execute(
+                    agent,
+                    action,
+                    call_params,
+                    _run,
+                    mission_id=overrides.get("mission_id", mission_id),
+                    estimate=est,
+                    approval_id=overrides.get("approval_id"),
+                    reason=overrides.get("reason", reason),
+                    timeout_s=overrides.get("timeout_s", timeout_s),
+                )
+            finally:
+                if owned_rt is not None:
+                    owned_rt.close()
+
+        return wrapper
+
+    return decorator
