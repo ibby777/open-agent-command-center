@@ -5,7 +5,8 @@ from helpers import RuntimeCase, noop
 from oacc import audit
 from oacc.errors import (ApprovalError, ApprovalRequired, BudgetExceeded, ExecutionTimeout, Halted, IntegrityError,
                          PolicyDenied)
-from oacc.guard import CostEstimate
+from oacc.guard import ActionContext, CostEstimate, guarded_tool
+from oacc.ledger import period_of
 
 
 class PolicyTests(RuntimeCase):
@@ -182,3 +183,83 @@ class KillSwitchAndIntegrityTests(RuntimeCase):
         self.reopen().pin()
         with self.assertRaises(ExecutionTimeout):
             self.rt.guard.execute("analyst", "research", {}, lambda ctx: time.sleep(3))
+
+
+class GuardedToolDecoratorTests(RuntimeCase):
+    def test_allows_autonomous_tool_and_passes_args(self):
+        @guarded_tool(self.rt.guard, agent="analyst", action="research")
+        def lookup(topic: str, limit: int = 3) -> str:
+            return f"{topic}:{limit}"
+
+        self.assertEqual(lookup("pricing"), "pricing:3")
+        self.assertEqual(lookup("pricing", limit=5), "pricing:5")
+        self.assertEqual(lookup.__name__, "lookup")
+
+    def test_deny_path_blocks_execution_and_audits(self):
+        called = 0
+
+        @guarded_tool(self.rt.guard, agent="analyst", action="launch_rocket")
+        def launch(target: str) -> str:
+            nonlocal called
+            called += 1
+            return f"launched:{target}"
+
+        with self.assertRaisesRegex(PolicyDenied, "default deny"):
+            launch("mars")
+        self.assertEqual(called, 0)
+        events = [r["event"] for r in audit.recent(self.rt.conn, 5)]
+        self.assertIn("action_blocked", events)
+
+    def test_forbidden_action_denied_and_never_runs(self):
+        called = 0
+
+        @guarded_tool(agent=self.coord, action="edit_policy")
+        def mutate_policy() -> str:
+            nonlocal called
+            called += 1
+            return "mutated"
+
+        with self.assertRaisesRegex(PolicyDenied, "forbidden"):
+            mutate_policy(guard=self.rt.guard)
+        self.assertEqual(called, 0)
+
+    def test_approval_flow_binds_params_and_reports_cost(self):
+        @guarded_tool(
+            self.rt.guard,
+            agent="writer",
+            action="publish_external",
+            estimate=CostEstimate("tools", 10),
+        )
+        def publish(ctx: ActionContext, post: str) -> str:
+            ctx.report_cost(4)
+            return f"published:{post}"
+
+        with self.assertRaises(ApprovalRequired) as cm:
+            publish(post="launch-note")
+        aid = cm.exception.approval_id
+        self.rt.approvals.decide(aid, self.owner, True, "local_cli")
+
+        # Parameter tampering is rejected against the approved call arguments.
+        with self.assertRaisesRegex(ApprovalError, "does not match"):
+            publish(post="tampered", approval_id=aid)
+
+        self.assertEqual(publish(post="launch-note", approval_id=aid), "published:launch-note")
+        self.assertEqual(self.rt.ledger.committed(period_of(), "tools"), 4)
+
+    def test_budget_exceeded_blocks_wrapped_tool(self):
+        called = 0
+
+        @guarded_tool(
+            self.rt.guard,
+            agent="analyst",
+            action="research",
+            estimate=CostEstimate("tools", 99999),
+        )
+        def expensive(query: str) -> str:
+            nonlocal called
+            called += 1
+            return query
+
+        with self.assertRaises(BudgetExceeded):
+            expensive("big-query")
+        self.assertEqual(called, 0)
